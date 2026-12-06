@@ -169,7 +169,7 @@ Wo Aufgabe und API-Doku offen sind, gilt eine Arbeitsannahme. Alle Annahmen steh
 | Auth | kein Login: das Dashboard ist öffentlich und nur lesend |
 | Hintergrundjobs | eigener Worker-Container pro Umgebung (`src/worker`), protokolliert jeden Lauf in `sync_runs` |
 | Betrieb | `/api/health/live` (Prozess läuft), `/api/health` (DB + Alter des letzten erfolgreichen Syncs, 503 bei Problemen), JSON-Logs, Log-Rotation |
-| Hosting | ein Hetzner-VPS, Docker-Container (App + Worker) für Dev und Prod hinter Caddy (HTTPS). Ein Image für alle Umgebungen, Konfiguration per Env-Variablen. |
-| CI/CD | GitHub Actions: PR-Checks (Lint, Typecheck, `bun test`, Build), Deploy `dev` → Dev, `main` → Prod, Migrationen im Deploy, Smoke-Test gegen `/api/health` nach dem Deploy |
+| Hosting | ein Hetzner-VPS, Docker-Container (App + Worker) für Prod hinter einem gemeinsamen Caddy (HTTPS, `/opt/proxy`). Konfiguration per Env-Variablen. Bis v1.0.0 gab es zusätzlich Dev. |
+| CI/CD | GitHub Actions: PR-Checks (Lint, Typecheck, `bun test`, Build), Deploy nur von `main` → Prod, Migrationen im Deploy, Smoke-Test gegen `/api/health` nach dem Deploy |
 
 Details zum Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

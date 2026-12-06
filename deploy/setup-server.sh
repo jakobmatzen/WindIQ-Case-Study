@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # One-time setup for a fresh Hetzner Ubuntu 24.04 server.
-# Run as root:  bash setup-server.sh
+# Run as root from the copied deploy/ directory:  bash deploy/setup-server.sh
 set -euo pipefail
 
 read -rp "GitHub repo (owner/name, e.g. jdoe/WindIQ-Case-Study): " REPO
 read -rp "Production domain [leave empty to use <ip>.sslip.io]: " PROD_DOMAIN
-read -rp "Development domain [leave empty to use dev.<ip>.sslip.io]: " DEV_DOMAIN
 echo "Paste the PUBLIC key of the GitHub Actions deploy key (ssh-ed25519 ...):"
 read -r DEPLOY_PUBKEY
 
 IP=$(curl -fsS4 https://ifconfig.me)
 PROD_DOMAIN=${PROD_DOMAIN:-$IP.sslip.io}
-DEV_DOMAIN=${DEV_DOMAIN:-dev.$IP.sslip.io}
 
 echo "==> Updating system"
 apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade
@@ -33,12 +31,13 @@ echo "==> Preparing /opt/windiq"
 install -d -o deploy -g deploy /opt/windiq
 cat > /opt/windiq/.env <<ENV
 IMAGE_REPO=ghcr.io/${REPO,,}
-PROD_DOMAIN=$PROD_DOMAIN
-DEV_DOMAIN=$DEV_DOMAIN
 ENV
-touch /opt/windiq/app.development.env /opt/windiq/app.production.env
-chown deploy:deploy /opt/windiq/.env /opt/windiq/app.*.env
-chmod 600 /opt/windiq/app.*.env
+touch /opt/windiq/app.production.env
+chown deploy:deploy /opt/windiq/.env /opt/windiq/app.production.env
+chmod 600 /opt/windiq/app.production.env
+
+echo "==> Preparing the shared Caddy proxy"
+bash "$(dirname "$0")/setup-proxy.sh"
 
 echo "==> Firewall: allow SSH, HTTP, HTTPS only"
 ufw default deny incoming
@@ -64,8 +63,7 @@ dpkg-reconfigure -f noninteractive unattended-upgrades
 
 echo
 echo "Done."
-echo "  Production URL:  https://$PROD_DOMAIN"
-echo "  Development URL: https://$DEV_DOMAIN"
+echo "  Production URL (GitHub variable APP_URL): https://$PROD_DOMAIN"
 echo "  Server IP (GitHub secret SSH_HOST): $IP"
 echo "  Host key line for GitHub secret SSH_KNOWN_HOSTS:"
 ssh-keyscan -t ed25519 localhost 2>/dev/null | sed "s/^localhost/$IP/"

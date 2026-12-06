@@ -18,7 +18,7 @@ WindIQ Mock-API ──► Worker ──► Postgres ──► Web-App (Dashboard
 ```
 
 - **Worker** und **Web-App** laufen getrennt. Fällt die API aus, zeigt das Dashboard weiter das zuletzt berechnete Ergebnis.
-- **Ein Server** (Hetzner) mit Docker und Caddy (HTTPS) betreibt zwei Umgebungen: `dev` zum Testen und `prod` für den Live-Betrieb. Beide nutzen dasselbe Image, nur die Konfiguration unterscheidet sich.
+- **Ein Server** (Hetzner) mit Docker betreibt die Live-Umgebung (`prod`). Caddy (HTTPS) läuft als gemeinsamer Proxy, damit weitere Projekte auf denselben Server passen. Bis v1.0.0 gab es zusätzlich eine `dev`-Umgebung zum Testen.
 - **Technik:** Next.js 16, React 19, Tailwind, Drizzle, Supabase Postgres, bun, GitHub Actions.
 - **Feste Schichten:** Die Kernlogik (Werte prüfen, Ertrag berechnen) besteht aus reinen Funktionen ohne Datenbank- oder API-Zugriff. Jede Datenquelle steckt hinter einer gemeinsamen Schnittstelle, ein weiterer Messmast ist nur ein neuer Adapter. ESLint prüft die Grenzen automatisch. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
