@@ -40,7 +40,7 @@ src/worker/          Background worker (scheduled jobs, records runs in sync_run
 src/app/api/health/  Health checks: /live (process up) and / (DB + sync freshness)
 drizzle/             Generated SQL migrations (commit these)
 deploy/              docker-compose, shared Caddy proxy (proxy/), one-time server setup scripts
-.github/workflows/   ci.yml (PRs), deploy.yml (dev/main)
+.github/workflows/   ci.yml (PRs), deploy.yml (main)
 .claude/skills/      Project skills: /ship-pr, /release, commit
 ```
 

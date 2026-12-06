@@ -9,5 +9,8 @@ cd "$(dirname "$0")"
 
 docker network inspect web >/dev/null 2>&1 || docker network create web
 install -d -o deploy -g deploy /opt/proxy /opt/proxy/sites
-install -o deploy -g deploy -m 644 proxy/docker-compose.yml proxy/Caddyfile /opt/proxy/
+# Never overwrite: the proxy belongs to every project on the server.
+for f in docker-compose.yml Caddyfile; do
+  [ -e "/opt/proxy/$f" ] || install -o deploy -g deploy -m 644 "proxy/$f" /opt/proxy/
+done
 echo "Shared proxy prepared in /opt/proxy."

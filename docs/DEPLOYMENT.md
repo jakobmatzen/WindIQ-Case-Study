@@ -81,6 +81,13 @@ The script installs Docker, a firewall (only ports 22/80/443), fail2ban and auto
 
 Check that the deploy key works: `ssh -i ~/.ssh/windiq_deploy deploy@<SERVER_IP> docker ps`
 
+**Server set up before v1.0.1** (Caddy still inside the WindIQ stack): run the proxy setup once, then deploy as usual. The deploy removes the old Caddy and dev containers, copies the old certificates into the shared proxy and starts it.
+
+```bash
+scp -r deploy root@<SERVER_IP>:
+ssh root@<SERVER_IP> bash deploy/setup-proxy.sh
+```
+
 ## 4. Create the GitHub repo and configure it
 
 Create the repo as **public**. On GitHub Free, environment secrets/variables and deployment branch rules only work in public repos (private repos need GitHub Pro/Team). No secrets live in the repo: `.env*`, the case study PDF and the research notes are gitignored. Double-check with `git status` before every first push.
