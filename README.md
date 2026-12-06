@@ -25,9 +25,9 @@ WindIQ Mock-API ──► Worker ──► Postgres ──► Web-App (Dashboard
 ## 3. Workflow & Skills
 
 ```
-Linear-Ticket ──► Feature-Branch ──/ship──► PR → dev ──/release──► PR → main (Live)
-                                                                     │
-                                         dev ◄── Rückführung ────────┘
+Linear-Ticket ──► Feature-Branch ──/ship-pr──► PR → dev ──/release──► PR → main (Live)
+                                                                        │
+                                         dev ◄── Rückführung ───────────┘
 ```
 
 - **Ein Ticket = ein Branch = ein PR = eine Version.** Der Branch-Name kommt aus Linear, so ist jeder Branch einem Ticket zugeordnet.
@@ -40,7 +40,7 @@ Die Arbeit läuft gemeinsam mit Claude Code. Damit jeder Schritt gleich abläuft
 
 | Skill | Wofür |
 | --- | --- |
-| `/ship` | Feature abschließen: alle CI-Prüfungen lokal, Version hochzählen, CHANGELOG und Leitfaden aktualisieren, PR vorbereiten |
+| `/ship-pr` | Feature abschließen: alle CI-Prüfungen lokal, Version hochzählen, CHANGELOG und Leitfaden aktualisieren, PR vorbereiten |
 | `/release` | `dev` live bringen: Release-PR nach `main`, Deploy abwarten, Rückführung nach `dev` |
 | `commit` | einheitliches Format für Commits |
 

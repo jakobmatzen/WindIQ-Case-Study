@@ -5,11 +5,11 @@ description: Commit message format for this repo. Use for every git commit.
 
 # Commit
 
-Feature and hotfix branches only. Commits on `dev` and `main` arrive as squash merges, formatted by `/ship` and `/release` (see `docs/WORKFLOW.md`).
+Feature and hotfix branches only. Commits on `dev` and `main` arrive as squash merges, formatted by `/ship-pr` and `/release` (see `docs/WORKFLOW.md`).
 
 ## When
 
-At each logical checkpoint: one self-contained step that lints and builds. Tell the user what you committed. Pushing waits for `/ship`.
+At each logical checkpoint: one self-contained step that lints and builds. Tell the user what you committed. Pushing waits for `/ship-pr`.
 
 ## Format
 

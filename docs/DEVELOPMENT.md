@@ -41,7 +41,7 @@ src/app/api/health/  Health checks: /live (process up) and / (DB + sync freshnes
 drizzle/             Generated SQL migrations (commit these)
 deploy/              docker-compose, shared Caddy proxy (proxy/), one-time server setup scripts
 .github/workflows/   ci.yml (PRs), deploy.yml (dev/main)
-.claude/skills/      Project skills: /ship, /release, commit
+.claude/skills/      Project skills: /ship-pr, /release, commit
 ```
 
 Layer rules: [ARCHITECTURE.md](ARCHITECTURE.md).
