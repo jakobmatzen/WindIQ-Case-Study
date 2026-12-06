@@ -1,5 +1,5 @@
 ---
-name: ship
+name: ship-pr
 description: Finish the current ticket. Run CI checks, bump the version, update CHANGELOG and guide, then plan the push and PR.
 disable-model-invocation: true
 ---

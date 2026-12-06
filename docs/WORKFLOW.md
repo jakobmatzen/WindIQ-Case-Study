@@ -17,16 +17,16 @@ Committing on a feature branch needs no go: commit at logical checkpoints with t
 ## Branches and merges
 
 ```
-Linear ticket ──► feature branch (from dev) ──/ship──► PR → dev        (squash)
-                                                          │
+Linear ticket ──► feature branch (from dev) ──/ship-pr──► PR → dev        (squash)
+                                                             │
 dev ──/release──► release/vX.Y.Z ──► PR → main           (squash)
                                           │ deploy green
 main ──────────────────────────────► PR → dev            (merge commit = forward integration)
 
-hotfix branch (from main) ──/ship──► PR → main           (squash), then forward integration
+hotfix branch (from main) ──/ship-pr──► PR → main           (squash), then forward integration
 ```
 
-- **Feature branch**: named exactly as Linear's `gitBranchName` for the ticket. Stays local until `/ship`.
+- **Feature branch**: named exactly as Linear's `gitBranchName` for the ticket. Stays local until `/ship-pr`.
 - **Squash** for every PR into `dev` or `main`, so each lands as one commit.
 - **Forward integration** `main → dev` is always a real merge commit: a squash would leave the merge base behind and the branches would drift.
 - **Merging** happens on the user's "merge #N", via `gh pr merge`: `--squash` with the exact title and body of the PR's "Squash commit" block for PRs into `dev` or `main`, `--merge` for forward integration. GitHub then deletes the head branch; delete the local one too and `git switch dev && git pull`.
@@ -58,12 +58,12 @@ Title is the version, body is bullets, footer is the PR number with `#`. Each PR
 
 - Code follows `docs/ARCHITECTURE.md`; ESLint enforces its layer boundaries.
 - `src/core` is written test-first with the `mattpocock-skills:tdd` skill.
-- `/ship` runs an automatic `code-review` before the PR; the user reviews after. `simplify` runs once per release in `/release`, where it sees the whole release diff for the token cost of one run.
+- `/ship-pr` runs an automatic `code-review` before the PR; the user reviews after. `simplify` runs once per release in `/release`, where it sees the whole release diff for the token cost of one run.
 
 ## Documentation
 
 - **`CHANGELOG.md`**: newest first, `## vX.Y.Z-beta.N – YYYY-MM-DD`, plain short bullets.
-- **The guide** is `README.md` (German, for Vidia Equity and the user's interview). The Linear project description (P-JAK-1) mirrors it without the "Lokal starten" section. `/ship` and `/release` update both together. Keep the guide high-level: structure, workflow, decisions and why. Implementation detail belongs in code and `docs/`.
+- **The guide** is `README.md` (German, for Vidia Equity and the user's interview). The Linear project description (P-JAK-1) mirrors it without the "Lokal starten" section. `/ship-pr` and `/release` update both together. Keep the guide high-level: structure, workflow, decisions and why. Implementation detail belongs in code and `docs/`.
 - **Assumptions**: when the task or the API docs leave a question open, pick a working assumption, keep going, and record both in the guide's "Annahmen" table. Questions actually sent to Vidia Equity (the company behind the case study; WindIQ is the project) are marked there.
 
 ## Language
@@ -76,4 +76,4 @@ All documentation is gender-neutral. In German, use neutral forms without a gend
 
 Before building UI, show the user reviewable samples, made with the `better-ui`, `emil-design-eng` and `mattpocock-skills:prototype` skills. Match WindIQ's visual style from their website and documents, in light mode.
 
-Every PR that adds or changes UI shows screenshots of each affected screen, in the PR description and on the Linear ticket. `/ship` takes them.
+Every PR that adds or changes UI shows screenshots of each affected screen, in the PR description and on the Linear ticket. `/ship-pr` takes them.

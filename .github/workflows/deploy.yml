@@ -1,22 +1,23 @@
 name: Deploy
 
-# dev -> development environment (dev.<domain>)
-# main    -> production environment  (<domain>)
+# main -> production environment (<domain>). There is no deployed dev environment.
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   workflow_dispatch:
 
-# Never run two deploys of the same environment at once.
+# Never run two deploys at once.
 concurrency:
-  group: deploy-${{ github.ref_name }}
+  group: deploy-production
   cancel-in-progress: false
 
 env:
-  TARGET_ENV: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+  TARGET_ENV: production
 
 jobs:
   check:
+    # A manual run on any other branch must not reach production.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,7 +33,7 @@ jobs:
   build:
     needs: check
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    environment: production
     permissions:
       contents: read
       packages: write
@@ -61,7 +62,7 @@ jobs:
     # Keep migrations backwards compatible (old code keeps running for a minute).
     needs: build
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    environment: production
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -78,7 +79,7 @@ jobs:
   deploy:
     needs: migrate
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    environment: production
     permissions:
       contents: read
       packages: read
@@ -111,10 +112,25 @@ jobs:
           WINDIQ_CLIENT_ID: ${{ secrets.WINDIQ_CLIENT_ID }}
           WINDIQ_CLIENT_SECRET: ${{ secrets.WINDIQ_CLIENT_SECRET }}
 
-      - name: Upload compose files and env
+      - name: Write Caddy site file
+        # The shared proxy in /opt/proxy imports /opt/proxy/sites/*.caddy.
+        # The proxy serves every project on the server, so refuse a malformed host.
         run: |
-          scp deploy/docker-compose.yml deploy/Caddyfile "app.${TARGET_ENV}.env" \
+          if [[ ! "$APP_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::APP_URL must look like https://<host> (no path, no trailing slash), got '$APP_URL'"
+            exit 1
+          fi
+          printf '%s {\n\tencode zstd gzip\n\treverse_proxy windiq-app:3000\n}\n' "${APP_URL#https://}" > windiq.caddy
+          cat windiq.caddy
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+
+      - name: Upload compose file, env and site file
+        run: |
+          scp deploy/docker-compose.yml "app.${TARGET_ENV}.env" \
             "deploy@${{ secrets.SSH_HOST }}:/opt/windiq/"
+          # Staged under a name the proxy does not import; swapped in after the app is up.
+          scp windiq.caddy "deploy@${{ secrets.SSH_HOST }}:/opt/proxy/sites/windiq.caddy.new"
 
       - name: Pull and restart containers
         run: |
@@ -126,9 +142,41 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
           docker compose pull "app-${TARGET_ENV}" "worker-${TARGET_ENV}"
           # --wait blocks until the containers' healthchecks report healthy.
+          # If that fails, set -e stops here and whatever proxy runs keeps serving.
           docker compose up -d --wait --wait-timeout 120 "app-${TARGET_ENV}" "worker-${TARGET_ENV}"
-          docker compose up -d caddy
-          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+          # Only now drop services no longer in the compose file (the old Caddy
+          # and dev containers), right before the shared proxy takes over 80/443.
+          docker compose up -d --remove-orphans "app-${TARGET_ENV}" "worker-${TARGET_ENV}"
+          # One-time: carry the old Caddy's certificates over, so the shared proxy
+          # does not request them again (Let's Encrypt rate limits).
+          if ! docker volume inspect proxy_caddy_data >/dev/null 2>&1 \
+            && docker volume inspect windiq_caddy_data >/dev/null 2>&1; then
+            docker volume create proxy_caddy_data >/dev/null
+            docker run --rm -v windiq_caddy_data:/from:ro -v proxy_caddy_data:/to alpine cp -a /from/. /to/
+          fi
+          # Shared proxy: start it if needed.
+          docker compose -f /opt/proxy/docker-compose.yml up -d
+          # Swap in the new site file and reload. Caddy keeps its running config
+          # when a reload fails; then put the old file back so a later reload by
+          # another project does not trip over ours.
+          sites=/opt/proxy/sites
+          [ -f "$sites/windiq.caddy" ] && cp "$sites/windiq.caddy" "$sites/windiq.caddy.bak"
+          mv "$sites/windiq.caddy.new" "$sites/windiq.caddy"
+          reloaded=false
+          # Right after a first start Caddy's admin API may not answer yet, so retry.
+          for i in $(seq 1 10); do
+            if docker compose -f /opt/proxy/docker-compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile; then
+              reloaded=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$reloaded" != true ]; then
+            if [ -f "$sites/windiq.caddy.bak" ]; then mv "$sites/windiq.caddy.bak" "$sites/windiq.caddy"; else rm -f "$sites/windiq.caddy"; fi
+            echo "Caddy reload failed; previous site file restored." >&2
+            exit 1
+          fi
+          rm -f "$sites/windiq.caddy.bak"
           docker logout ghcr.io
           docker image prune -f
           REMOTE
