@@ -2,6 +2,13 @@
 
 All versions of the WindIQ case study (Vidia Equity). Newest first. Process: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
+## v1.0.1 – 2026-12-06
+
+- Caddy moved out of the WindIQ stack into a shared proxy in `/opt/proxy`, so other projects can use the same server
+- Dev environment dropped: only production is deployed, from `main`
+- Deploy checks `APP_URL`, keeps the old Caddy until the app is healthy, carries certificates over and restores the site file if a reload fails
+- `/ship` skill renamed to `/ship-pr`
+
 ## v1.0.0 – 2026-11-19
 
 First release: the live yield dashboard goes to production.

@@ -78,6 +78,7 @@ Pushen, neue Branches und Einstellungen passieren nur nach ausdrücklicher Freig
 | 18.11. | Tooltips öffnen sofort beim Überfahren und auch per Tippen, weiterhin ohne Chart-Bibliothek | Auf dem Handy gibt es kein Hover. Im Verlauf gehört jedem Punkt der nächstgelegene Streifen, so trifft man ihn auch bei vielen Ergebnissen. |
 | 19.11. | Im Verlauf erscheinen die Punkte nur beim Überfahren oder Tippen | Mit jedem Ergebnis kommen zwei Punkte dazu. Ohne sie bleiben die Linien auch nach Wochen Betrieb ruhig und lesbar. |
 | 19.11. | Live-Aktualisierung per kurzer Abfrage alle 30 Sekunden statt Supabase Realtime | Der Browser greift nie direkt auf die Datenbank zu, und neue Daten kommen höchstens stündlich. Realtime bräuchte einen öffentlichen Schlüssel und Freigaben direkt auf den Tabellen. |
+| 06.12. | Caddy als gemeinsamer Proxy für alle Projekte auf dem Server, `dev`-Umgebung abgeschaltet | Der Server hostet künftig ein zweites Projekt. Nach dem Release brauchte WindIQ keine Testumgebung mehr, das spart Speicher und ein Supabase-Projekt. Jedes Projekt bringt nur noch seine eigene Site-Datei mit. |
 
 ## 5. Befunde aus der API
 
@@ -100,7 +101,7 @@ Ein vollständiger Abruf (17.11., 8.707 Stundenwerte über ein Jahr) zeigt, womi
 ## 6. Betrieb & Monitoring
 
 - **Health-Checks:** `/api/health/live` zeigt, ob der Prozess läuft. `/api/health` prüft die Datenbank und das Alter des letzten erfolgreichen Abrufs und der letzten erfolgreichen Ertragsrechnung und meldet bei Problemen einen Fehler (503).
-- **Externe Überwachung:** UptimeRobot ruft `/api/health` für `dev` und `prod` regelmäßig auf und schlägt bei Ausfall per E-Mail Alarm. Die [Statusseite](https://stats.uptimerobot.com/tT5SSEWYNn) ist öffentlich.
+- **Externe Überwachung:** UptimeRobot ruft `/api/health` regelmäßig auf und schlägt bei Ausfall per E-Mail Alarm. Die [Statusseite](https://stats.uptimerobot.com/tT5SSEWYNn) ist öffentlich.
 - **Worker:** protokolliert jeden Lauf in der Datenbank (`sync_runs`) und schreibt alle 30 Sekunden ein Lebenszeichen, das Docker überwacht.
 - **Deploy:** nach jedem Deploy prüft ein Smoke-Test `/api/health`.
 - **Betrieb im Dashboard:** die letzten Läufe mit Status, verarbeiteten Werten und Korrekturen, dazu der Link zur Statusseite. Fehlertexte stehen nur im Log, nicht auf der öffentlichen Seite, weil sie interne Hosts nennen können.
@@ -134,6 +135,7 @@ Wo Aufgabe und API-Doku offen sind, gilt die folgende Annahme. Die mit *nachgefr
 
 ## Releases
 
+- **v1.0.1** (06.12.2026): Hotfix für den Betrieb. Caddy läuft als gemeinsamer Proxy, damit ein zweites Projekt auf denselben Server passt. Die `dev`-Umgebung ist abgeschaltet.
 - **v1.0.0** (19.11.2026): erstes Release. Das Live-Dashboard mit Jahresertrag, P50, P90, Datenabdeckung und Herleitung läuft in Produktion, der Worker holt stündlich neue Messwerte und Korrekturen.
 
 ## Lokal starten
