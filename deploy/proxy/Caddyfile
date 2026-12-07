@@ -1,0 +1,3 @@
+# Caddy obtains and renews HTTPS certificates automatically.
+# Every project adds its site blocks as /opt/proxy/sites/<project>.caddy.
+import /etc/caddy/sites/*.caddy

@@ -4,34 +4,34 @@
 
 ```
  feature branch ──PR──▶ dev ──PR──▶ main
-                          │               │
-                    GitHub Actions   GitHub Actions
-                          │               │
+                                      │
+                                GitHub Actions
+                                      │
    lint+typecheck+tests → build Docker image → push to GHCR
-                     → run Drizzle migrations on Supabase (dev / prod project)
+                     → run Drizzle migrations on Supabase (prod project)
                      → SSH to server → pull image → restart app + worker
                      → smoke test: GET <APP_URL>/api/health must return 200
-                          │               │
-                          ▼               ▼
-   Hetzner VPS:  Caddy (HTTPS) ─┬─ dev.<domain>  → app-development    worker-development
-                                └─ <domain>      → app-production     worker-production
+                                      │
+                                      ▼
+   Hetzner VPS:  shared Caddy (HTTPS, /opt/proxy) ── <domain> → app-production    worker-production
 ```
 
-- **app-\*** is the Next.js web app. **worker-\*** runs from the same image (`bun worker.js`) and does the scheduled jobs, e.g. fetching measurements. There is exactly one worker per environment.
+- Only `main` deploys. `dev` is the integration branch and is not deployed anywhere. (Up to v1.0.0 there was a second environment, `development`, on `dev.<domain>`.)
+- **app-production** is the Next.js web app. **worker-production** runs from the same image (`bun worker.js`) and does the scheduled jobs, e.g. fetching measurements. There is exactly one worker.
 - Health endpoints: `/api/health/live` only checks that the process is up (Docker uses it). `/api/health` checks the DB and the age of the last successful sync and returns **503** when something is wrong. Point your uptime monitor at it.
 
-- **Supabase** hosts both databases (your two projects). The server only runs the app.
+- **Supabase** hosts the database. The server only runs the app.
 - **GHCR** (GitHub Container Registry) stores the Docker images. It's free and private by default.
-- **Caddy** is the web server in front of the app. It gets HTTPS certificates automatically.
-- No domain yet? The setup script uses `<ip>.sslip.io` and `dev.<ip>.sslip.io`. These are free hostnames that resolve to your IP and still get real HTTPS.
+- **Caddy** is the web server in front of the app. It gets HTTPS certificates automatically. It is **shared by every project on the server**: it lives in `/opt/proxy` (files in `deploy/proxy/`), and each project's deploy drops a site file into `/opt/proxy/sites/<project>.caddy`. Apps reach Caddy over the Docker network `web` under a unique alias (WindIQ: `windiq-app`).
+- No domain yet? The setup uses `<ip>.sslip.io`. It's a free hostname that resolves to your IP and still gets real HTTPS.
 
 Steps 1–5 are one-time setup. After that you only push code.
 
 ---
 
-## 1. Collect your Supabase values (do this for BOTH projects)
+## 1. Collect your Supabase values
 
-In the Supabase dashboard for each project:
+In the Supabase dashboard of the project:
 
 | What | Where | Used as |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Notes:
 - Don't use the "Direct connection" (`db.<ref>.supabase.co`). It's IPv6-only, and GitHub runners have no IPv6.
 - Recommended: Project Settings → **Data API** → disable it. The app only talks to Postgres via Drizzle, so the public REST API isn't needed. (All tables have RLS enabled anyway, which blocks it as a second line of defense.)
 
-For local development, put the **dev** project values into `.env.local` (see `.env.example`).
+For local development, put the values into `.env.local` (see `.env.example`).
 
 ## 2. Create SSH keys (on your machine)
 
@@ -65,31 +65,38 @@ ssh-keygen -t ed25519 -f ~/.ssh/windiq_deploy -N "" -C "github-actions-deploy"
    - Networking: keep Public IPv4 enabled
    - SSH keys: **Add SSH key** → paste `~/.ssh/id_ed25519.pub` (your personal key)
    - Create. Note the IPv4 address.
-3. Copy the setup script to the server and run it:
+3. Copy the `deploy/` folder to the server and run the setup script:
 
 ```bash
-scp deploy/setup-server.sh root@<SERVER_IP>:
-ssh root@<SERVER_IP> bash setup-server.sh
+scp -r deploy root@<SERVER_IP>:
+ssh root@<SERVER_IP> bash deploy/setup-server.sh
 ```
 
 When prompted:
 - **GitHub repo**: `<your-github-user>/WindIQ-Case-Study`
-- **Domains**: press Enter twice to use sslip.io for now
+- **Domain**: press Enter to use sslip.io for now
 - **Deploy public key**: paste the output of `cat ~/.ssh/windiq_deploy.pub`
 
-The script installs Docker, a firewall (only ports 22/80/443), fail2ban and automatic security updates. It disables SSH password login and creates a `deploy` user for GitHub Actions. At the end it prints the URLs and a **host-key line**; keep that line for step 4.
+The script installs Docker, a firewall (only ports 22/80/443), fail2ban and automatic security updates. It disables SSH password login, creates a `deploy` user for GitHub Actions and prepares the shared Caddy in `/opt/proxy` (`deploy/setup-proxy.sh`). At the end it prints the URL and a **host-key line**; keep both for step 4.
 
 Check that the deploy key works: `ssh -i ~/.ssh/windiq_deploy deploy@<SERVER_IP> docker ps`
 
+**Server set up before v1.0.1** (Caddy still inside the WindIQ stack): run the proxy setup once, then deploy as usual. The deploy removes the old Caddy and dev containers, copies the old certificates into the shared proxy and starts it.
+
+```bash
+scp -r deploy root@<SERVER_IP>:
+ssh root@<SERVER_IP> bash deploy/setup-proxy.sh
+```
+
 ## 4. Create the GitHub repo and configure it
 
-Create the repo as **public**. On GitHub Free, environment secrets/variables, deployment branch rules and required reviewers only work in public repos (private repos need GitHub Pro/Team). No secrets live in the repo: `.env*`, the case study PDF and the research notes are gitignored. Double-check with `git status` before every first push.
+Create the repo as **public**. On GitHub Free, environment secrets/variables and deployment branch rules only work in public repos (private repos need GitHub Pro/Team). No secrets live in the repo: `.env*`, the case study PDF and the research notes are gitignored. Double-check with `git status` before every first push.
 
 ```bash
 git add -A && git commit -m "Initial setup"
 git branch -M main
 git remote add origin git@github.com:<you>/WindIQ-Case-Study.git
-git push -u origin main          # → first PRODUCTION deploy (will fail until secrets exist; that's OK)
+git push -u origin main          # → first deploy (will fail until secrets exist; that's OK)
 git switch -c dev && git push -u origin dev
 ```
 
@@ -105,17 +112,17 @@ On GitHub, open **Settings**:
 | `WINDIQ_CLIENT_ID` | from the case study PDF |
 | `WINDIQ_CLIENT_SECRET` | from the case study PDF |
 
-### 4b. Environments (Settings → Environments → New environment)
+### 4b. Environment (Settings → Environments → New environment)
 
-Create **`development`** and **`production`**. In each one:
+Create **`production`**:
 
-- **Deployment branches and tags** → "Selected branches": `dev` for development, `main` for production.
-- (production only, optional) **Required reviewers**: add yourself so prod deploys wait for a click.
+- **Deployment branches and tags** → "Selected branches": `main`.
+- (optional) **Required reviewers**: add yourself so deploys wait for a click.
 - **Environment secrets**:
-  - `DATABASE_URL`: transaction pooler URI (6543) of that Supabase project
-  - `MIGRATION_DATABASE_URL`: session pooler URI (5432) of that Supabase project
+  - `DATABASE_URL`: transaction pooler URI (6543)
+  - `MIGRATION_DATABASE_URL`: session pooler URI (5432)
 - **Environment variables**:
-  - `APP_URL`: e.g. `https://dev.<ip>.sslip.io` / `https://<ip>.sslip.io`, without a trailing slash. The smoke test calls it, and it's shown as a link on the deploy run.
+  - `APP_URL`: e.g. `https://<ip>.sslip.io`, without a trailing slash. The deploy turns its host into the Caddy site, the smoke test calls it, and it's shown as a link on the deploy run.
 
 ### 4c. Protect `main` (Settings → Rules → Rulesets → New branch ruleset)
 
@@ -123,18 +130,18 @@ Target `main` (and optionally `dev`): require a pull request, and require the **
 
 ## 5. First deploy
 
-Actions tab → **Deploy** → *Run workflow*: run it once on `dev`, then once on `main`. Then open the URLs.
+Actions tab → **Deploy** → *Run workflow* on `main`. Then open the URL.
 If something fails, click into the failed step; the log tells you which secret or variable is wrong.
 
 ---
 
 ## Day-to-day workflow
 
-1. `git switch dev && git pull && git switch -c feature/my-thing`
-2. Code. For DB changes, edit `src/db/schema.ts` → `bun run db:generate --name my_thing` → review the SQL in `drizzle/`.
-3. Push, open a PR into `dev`. CI runs lint, typecheck, tests and build, and fails if you forgot to generate a migration.
-4. Merge. The pipeline migrates the **dev** DB and deploys to `dev.<domain>`.
-5. When dev looks good, open a PR `dev` → `main` and merge. The pipeline migrates **prod** and deploys.
+The branch model lives in `docs/WORKFLOW.md`. For deployment it means:
+
+1. A PR into `dev` or `main` runs CI: lint, typecheck, tests and build, and fails if you forgot to generate a migration.
+2. Merging into `dev` deploys nothing.
+3. Merging into `main` migrates the database and deploys.
 
 ### Migration rules of thumb
 
@@ -152,13 +159,16 @@ cd /opt/windiq
 docker compose ps                         # what's running
 docker compose logs -f app-production     # app logs (Ctrl+C to exit)
 docker compose logs -f worker-production  # worker logs (JSON lines)
+docker compose restart app-production
+
+cd /opt/proxy                             # the shared Caddy
+ls sites/                                 # one site file per project
 docker compose logs -f caddy              # HTTPS / proxy logs
-docker compose restart app-development
 ```
 
 ### Rolling back the app
 
-Every deploy also pushes an image tagged `<env>-<commit-sha>`. The simplest rollback is to revert the commit on `main` and let the pipeline run. For an emergency rollback on the server:
+Every deploy also pushes an image tagged `production-<commit-sha>`. The simplest rollback is to revert the commit on `main` and let the pipeline run. For an emergency rollback on the server:
 
 ```bash
 cd /opt/windiq && source .env
@@ -170,6 +180,6 @@ docker compose up -d app-production worker-production
 
 ### Switching to a real domain later
 
-1. At your DNS provider, create **A records** pointing `example.com` and `dev.example.com` to the server IP.
-2. On the server, edit `/opt/windiq/.env` (`PROD_DOMAIN`, `DEV_DOMAIN`), then run `cd /opt/windiq && docker compose up -d caddy`.
-3. Update `APP_URL` in the GitHub environments.
+1. At your DNS provider, create an **A record** pointing `example.com` to the server IP.
+2. Set `APP_URL` in the GitHub `production` environment to `https://example.com`.
+3. Run the **Deploy** workflow. It rewrites `/opt/proxy/sites/windiq.caddy` and reloads Caddy.

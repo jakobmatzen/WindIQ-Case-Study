@@ -18,16 +18,16 @@ WindIQ Mock-API ──► Worker ──► Postgres ──► Web-App (Dashboard
 ```
 
 - **Worker** und **Web-App** laufen getrennt. Fällt die API aus, zeigt das Dashboard weiter das zuletzt berechnete Ergebnis.
-- **Ein Server** (Hetzner) mit Docker und Caddy (HTTPS) betreibt zwei Umgebungen: `dev` zum Testen und `prod` für den Live-Betrieb. Beide nutzen dasselbe Image, nur die Konfiguration unterscheidet sich.
+- **Ein Server** (Hetzner) mit Docker betreibt die Live-Umgebung (`prod`). Caddy (HTTPS) läuft als gemeinsamer Proxy, damit weitere Projekte auf denselben Server passen. Bis v1.0.0 gab es zusätzlich eine `dev`-Umgebung zum Testen.
 - **Technik:** Next.js 16, React 19, Tailwind, Drizzle, Supabase Postgres, bun, GitHub Actions.
 - **Feste Schichten:** Die Kernlogik (Werte prüfen, Ertrag berechnen) besteht aus reinen Funktionen ohne Datenbank- oder API-Zugriff. Jede Datenquelle steckt hinter einer gemeinsamen Schnittstelle, ein weiterer Messmast ist nur ein neuer Adapter. ESLint prüft die Grenzen automatisch. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 3. Workflow & Skills
 
 ```
-Linear-Ticket ──► Feature-Branch ──/ship──► PR → dev ──/release──► PR → main (Live)
-                                                                     │
-                                         dev ◄── Rückführung ────────┘
+Linear-Ticket ──► Feature-Branch ──/ship-pr──► PR → dev ──/release──► PR → main (Live)
+                                                                        │
+                                         dev ◄── Rückführung ───────────┘
 ```
 
 - **Ein Ticket = ein Branch = ein PR = eine Version.** Der Branch-Name kommt aus Linear, so ist jeder Branch einem Ticket zugeordnet.
@@ -40,7 +40,7 @@ Die Arbeit läuft gemeinsam mit Claude Code. Damit jeder Schritt gleich abläuft
 
 | Skill | Wofür |
 | --- | --- |
-| `/ship` | Feature abschließen: alle CI-Prüfungen lokal, Version hochzählen, CHANGELOG und Leitfaden aktualisieren, PR vorbereiten |
+| `/ship-pr` | Feature abschließen: alle CI-Prüfungen lokal, Version hochzählen, CHANGELOG und Leitfaden aktualisieren, PR vorbereiten |
 | `/release` | `dev` live bringen: Release-PR nach `main`, Deploy abwarten, Rückführung nach `dev` |
 | `commit` | einheitliches Format für Commits |
 
@@ -78,6 +78,7 @@ Pushen, neue Branches und Einstellungen passieren nur nach ausdrücklicher Freig
 | 18.11. | Tooltips öffnen sofort beim Überfahren und auch per Tippen, weiterhin ohne Chart-Bibliothek | Auf dem Handy gibt es kein Hover. Im Verlauf gehört jedem Punkt der nächstgelegene Streifen, so trifft man ihn auch bei vielen Ergebnissen. |
 | 19.11. | Im Verlauf erscheinen die Punkte nur beim Überfahren oder Tippen | Mit jedem Ergebnis kommen zwei Punkte dazu. Ohne sie bleiben die Linien auch nach Wochen Betrieb ruhig und lesbar. |
 | 19.11. | Live-Aktualisierung per kurzer Abfrage alle 30 Sekunden statt Supabase Realtime | Der Browser greift nie direkt auf die Datenbank zu, und neue Daten kommen höchstens stündlich. Realtime bräuchte einen öffentlichen Schlüssel und Freigaben direkt auf den Tabellen. |
+| 06.12. | Caddy als gemeinsamer Proxy für alle Projekte auf dem Server, `dev`-Umgebung abgeschaltet | Der Server hostet künftig ein zweites Projekt. Nach dem Release brauchte WindIQ keine Testumgebung mehr, das spart Speicher und ein Supabase-Projekt. Jedes Projekt bringt nur noch seine eigene Site-Datei mit. |
 
 ## 5. Befunde aus der API
 
@@ -100,7 +101,7 @@ Ein vollständiger Abruf (17.11., 8.707 Stundenwerte über ein Jahr) zeigt, womi
 ## 6. Betrieb & Monitoring
 
 - **Health-Checks:** `/api/health/live` zeigt, ob der Prozess läuft. `/api/health` prüft die Datenbank und das Alter des letzten erfolgreichen Abrufs und der letzten erfolgreichen Ertragsrechnung und meldet bei Problemen einen Fehler (503).
-- **Externe Überwachung:** UptimeRobot ruft `/api/health` für `dev` und `prod` regelmäßig auf und schlägt bei Ausfall per E-Mail Alarm. Die [Statusseite](https://stats.uptimerobot.com/tT5SSEWYNn) ist öffentlich.
+- **Externe Überwachung:** UptimeRobot ruft `/api/health` regelmäßig auf und schlägt bei Ausfall per E-Mail Alarm. Die [Statusseite](https://stats.uptimerobot.com/tT5SSEWYNn) ist öffentlich.
 - **Worker:** protokolliert jeden Lauf in der Datenbank (`sync_runs`) und schreibt alle 30 Sekunden ein Lebenszeichen, das Docker überwacht.
 - **Deploy:** nach jedem Deploy prüft ein Smoke-Test `/api/health`.
 - **Betrieb im Dashboard:** die letzten Läufe mit Status, verarbeiteten Werten und Korrekturen, dazu der Link zur Statusseite. Fehlertexte stehen nur im Log, nicht auf der öffentlichen Seite, weil sie interne Hosts nennen können.
@@ -134,6 +135,7 @@ Wo Aufgabe und API-Doku offen sind, gilt die folgende Annahme. Die mit *nachgefr
 
 ## Releases
 
+- **v1.0.1** (06.12.2026): Hotfix für den Betrieb. Caddy läuft als gemeinsamer Proxy, damit ein zweites Projekt auf denselben Server passt. Die `dev`-Umgebung ist abgeschaltet.
 - **v1.0.0** (19.11.2026): erstes Release. Das Live-Dashboard mit Jahresertrag, P50, P90, Datenabdeckung und Herleitung läuft in Produktion, der Worker holt stündlich neue Messwerte und Korrekturen.
 
 ## Lokal starten

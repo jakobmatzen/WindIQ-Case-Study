@@ -30,7 +30,7 @@ On "go":
 
 1. Create and switch to `release/v<version>`.
 2. Invoke the `simplify` skill on `origin/main...HEAD` (everything this release brings). Keep the cleanups that make the code clearer, skip cosmetics, commit with `commit`.
-3. Run every step of `.github/workflows/ci.yml` locally, as in `/ship` step 3.
+3. Run every step of `.github/workflows/ci.yml` locally, as in `/ship-pr` step 3.
 4. Set `package.json` `version` to `v<version>` (with the `v`).
 5. `CHANGELOG.md`: new top section `## v<version> – <today>`, bullets summarising the betas (one per beta is fine).
 6. Guide (README and Linear P-JAK-1): add a line under "Releases": version, date, one sentence on what went live.
@@ -56,7 +56,7 @@ Title: `v<version>`
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ````
 
-Fill in the real PR number afterwards with `gh pr edit`. Wait for CI as in `/ship` step 7, then give the user the URL and wait for "merge #<n>".
+Fill in the real PR number afterwards with `gh pr edit`. Wait for CI as in `/ship-pr` step 7, then give the user the URL and wait for "merge #<n>".
 
 ## 4. Merge and verify the deploy
 

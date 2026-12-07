@@ -1,0 +1,35 @@
+# Shared reverse proxy for every project on this server. Lives in /opt/proxy.
+# Created once by deploy/setup-proxy.sh; each project's deploy starts it if
+# needed and drops its own site file into /opt/proxy/sites/<project>.caddy.
+#
+# Apps join the external network "web" under a unique alias
+# (e.g. windiq-app) and the site file proxies to <alias>:3000.
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - web
+
+networks:
+  web:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:
